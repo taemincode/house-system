@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 import tempfile
 import shutil
@@ -68,8 +69,13 @@ class WebsiteTests(unittest.TestCase):
                 build_standings(self.houses, self.data)
 
     def test_house_results_and_trophy_order(self):
+        events = [{'id': f'relay-{day}', 'name': f'Relay {day}', 'status': 'completed',
+                   'date': f'2026-09-{day:02d}', 'results': [{'house': 'rivers', 'place': 1, 'coins': 2}]}
+                  for day in range(1, 8)]
+        (app.config['DATA_DIR'] / 'events.json').write_text(json.dumps(events))
         html = self.client.get('/houses/rivers').get_data(as_text=True)
         self.assertEqual(html.count('class="recent-result"'), 6)
+        self.assertNotIn('Relay 1</h3>', html)
         self.assertLess(html.index('id="teachers-title"'), html.index('id="trophies-title"'))
         self.assertNotIn('id="trophies-title"', self.client.get('/houses/forests').get_data(as_text=True))
 

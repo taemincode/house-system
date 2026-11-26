@@ -2,7 +2,7 @@
   {
     "id": "d2e1c566e2322322",
     "name": "Autumn week",
-    "status": "upcoming",
+    "status": "completed",
     "date": "2026-09-12",
     "time": null,
     "location": null,
@@ -21,6 +21,28 @@
         "coins": 10
       },
       {
+        "place": 4,
+        "coins": 5
+      }
+    ],
+    "results": [
+      {
+        "house": "rivers",
+        "place": 1,
+        "coins": 2
+      },
+      {
+        "house": "castles",
+        "place": 2,
+        "coins": 3
+      },
+      {
+        "house": "forests",
+        "place": 3,
+        "coins": 4
+      },
+      {
+        "house": "bridges",
         "place": 4,
         "coins": 5
       }

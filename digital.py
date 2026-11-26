@@ -77,7 +77,10 @@ def db():
         conn.row_factory = sqlite3.Row
         conn.execute('PRAGMA foreign_keys=ON')
         conn.execute('PRAGMA busy_timeout=15000')
-        conn.execute('PRAGMA journal_mode=WAL')
+        if current_app.config.get('COINS_USE_WAL', True):
+            conn.execute('PRAGMA journal_mode=WAL')
+        else:
+            conn.execute('PRAGMA journal_mode=DELETE')
         if conn.execute('PRAGMA user_version').fetchone()[0] == 0:
             conn.executescript(SCHEMA)
         g.coins_db = conn

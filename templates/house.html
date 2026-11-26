@@ -20,7 +20,7 @@
 <div class="recent-results">{% for result in recent %}<a class="recent-result" href="{{ url_for('events', view='results') }}#{{ result.event.id }}"><div><h3>{{ result.event.name }}</h3><p>{{ result.place|ordinal }} place</p></div><span class="result-points" aria-label="{{ result.coins }} coins">{{ '+' if result.coins else '' }}{{ result.coins|number }}</span></a>{% else %}<p>No results yet.</p>{% endfor %}</div></section>
 {% include 'partials/weekly.html' %}
 <section aria-labelledby="teachers-title"><h2 id="teachers-title" class="section-heading">Teachers</h2>
-<div class="staff-grid">{% for teacher in house.teachers %}<article class="staff-member {{ 'staff-head' if teacher.is_head else '' }}"><div class="portrait {{ house.id }}">{% if image_exists(teacher.image) %}<img src="{{ url_for('static', filename=teacher.image) }}" alt="{{ teacher.name }}" loading="lazy">{% else %}{{ person() }}{% endif %}</div><h3>{{ teacher.name or 'Name to come' }}</h3>{% if teacher.is_head %}<p>Head of {{ house.name }}</p>{% endif %}</article>{% endfor %}</div></section>
+<div class="staff-grid">{% for teacher in house.teachers if teacher.name %}<article class="staff-member {{ 'staff-head' if teacher.is_head else '' }}"><div class="portrait {{ house.id }}">{% if image_exists(teacher.image) %}<img src="{{ url_for('static', filename=teacher.image) }}" alt="{{ teacher.name }}" loading="lazy">{% else %}{{ person() }}{% endif %}</div><h3>{{ teacher.name }}</h3>{% if teacher.is_head %}<p>Head of {{ house.name }}</p>{% endif %}</article>{% else %}<p>The house teacher roster has not been announced.</p>{% endfor %}</div></section>
 {% if trophies %}
 <section aria-labelledby="trophies-title">
   <h2 id="trophies-title" class="section-heading">Trophies</h2>

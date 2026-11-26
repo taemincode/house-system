@@ -32,6 +32,22 @@
         "forests": 865,
         "bridges": 4198
       }
+    },
+    {
+      "added": {
+        "rivers": 23,
+        "castles": 34,
+        "forests": 56,
+        "bridges": 19
+      },
+      "date": "2026-11-16",
+      "physical_counted_on": "2026-11-16",
+      "totals": {
+        "rivers": 4617,
+        "castles": 1157,
+        "forests": 921,
+        "bridges": 4217
+      }
     }
   ]
 }
