@@ -1,11 +1,71 @@
 {% extends 'base.html' %}
-{% from 'partials/icons.html' import person %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}">{% endblock %}
 {% block content %}
-<h1 class="page-title">About</h1>
-<section class="about-intro"><div class="intro-head"><h2>Four houses.<br>One school.</h2><span class="since">Since {{ site.founded }}</span></div><p>PYP and MYP students join teachers in four houses, earning coins through good actions and school events.</p><div class="house-strip">{% for house in houses %}<a class="{{ house.id }}" href="{{ url_for('house', slug=house.id) }}">{{ house.name }}</a>{% endfor %}</div></section>
-<section aria-labelledby="how-title"><h2 class="section-heading" id="how-title">How it works</h2><div class="steps"><article><span class="step-number">01</span><h3>Earn</h3><p>Help others, take initiative or compete in house events.</p></article><article><span class="step-number">02</span><h3>Collect</h3><p>Put physical coins in your house box, or receive digital coins from a teacher.</p></article><article><span class="step-number">03</span><h3>Count</h3><p>Mr. Pieczarka counts the boxes about monthly and adds event awards separately.</p></article></div></section>
-<aside class="impact"><strong>1 coin = 1 zł</strong><p>Every house contributes to the donation to <a href="https://dzieci-wiosna.pl/" target="_blank" rel="noopener noreferrer">Wiosna Orphanage</a>.</p><p class="donation-raised"><strong data-donation-total>{{ board.donation_total|number }} zł</strong><span>Raised this school year · counted physical/event coins + digital coins{% if board.donation_total is none %}. Awaiting a complete manual count.{% endif %}</span></p></aside>
-<section aria-labelledby="titles-title"><h2 class="section-heading" id="titles-title">Two titles to win</h2><div class="championships"><article><h3>House System</h3><p>The house with the most coins across the school year.</p></article><article><h3>Sports Day</h3><p>The winning house in the end-of-year sports competition.</p></article></div></section>
-<section class="grandmaster"><h2>A message from the Grandmaster</h2><div class="message-layout"><div class="grandmaster-portrait">{% if image_exists(site.grandmaster.image) %}<img src="{{ url_for('static', filename=site.grandmaster.image) }}" alt="{{ site.grandmaster.name }}" loading="lazy">{% else %}{{ person() }}<span>Image to come</span>{% endif %}</div><div><blockquote>“{% for part in site.grandmaster.message.split('HOUSE SYSTEM') %}{{ part }}{% if not loop.last %}<mark class="quote-highlight">HOUSE SYSTEM</mark>{% endif %}{% endfor %}”</blockquote><p class="attribution"><strong>{{ site.grandmaster.name }}</strong><br>Grandmaster · Head of School</p></div></div></section>
+<header class="about-hero">
+  <div class="hero-copy">
+    <p class="eyebrow">WIS · Since {{ site.founded }}</p>
+    <h1>The House <br>System</h1>
+    <p>PYP and MYP students team up across year groups to earn house coins through service, projects and school events.</p>
+  </div>
+  <nav class="house-gallery" aria-label="Explore the houses">
+    {% for house in houses %}
+    <a class="house-tile {{ house.id }}" href="{{ url_for('house', slug=house.id) }}">
+      {% if image_exists(house.logo) %}<img src="{{ url_for('static', filename=house.logo) }}" alt="">{% endif %}
+      <span>{{ house.name }} <span aria-hidden="true">↗</span></span>
+    </a>
+    {% endfor %}
+  </nav>
+</header>
+
+<section class="about-section scoring" aria-labelledby="how-title">
+  <div>
+    <h2 id="how-title">How to earn house coins</h2>
+    <dl class="awards">
+      {% for points, action in [
+        (1, 'Share materials, help a classmate or recycle.'),
+        (3, 'Help organise an event, settle a disagreement or join a clean-up.'),
+        (5, 'Start a class project, lead a green initiative or take part in a house event.'),
+        (10, 'Place third, earn the Fair Play Award or help an event run smoothly.'),
+        (15, 'Place second in a house competition.'),
+        (20, 'Place first or lead a major group project.')
+      ] %}
+      <div><dt>{{ points }} <small>{{ 'pt' if points == 1 else 'pts' }}</small></dt><dd>{{ action }}</dd></div>
+      {% endfor %}
+    </dl>
+  </div>
+  <aside class="giving">
+    <h3>Coins for Wiosna</h3>
+    <p>Every house coin raises 1 zł for <a href="https://dzieci-wiosna.pl/" target="_blank" rel="noopener noreferrer">Wiosna Orphanage</a>.</p>
+    <strong data-donation-total>{{ board.donation_total|number }} zł</strong>
+    <p>Raised this school year{% if board.donation_total is none %}. Awaiting a complete manual count.{% endif %}</p>
+    <hr>
+    <h3>Counting the coins</h3>
+    <p>Mr. Pieczarka counts house boxes about monthly and records event awards separately. Digital coins count immediately.</p>
+  </aside>
+</section>
+
+<section class="about-section" aria-labelledby="seasons-title">
+  <h2 id="seasons-title">The house year</h2>
+  <div class="seasons">
+    {% for name, months, dates, description in [
+      ('Orange', range(9, 13), 'September – December', 'Relay races, Spirit Week and an environmental quiz.'),
+      ('Green', range(2, 6), 'February – May', 'A wellbeing quiz and Sport Week.'),
+      ('Red', [6], 'June', 'Green School and the end-of-year cup ceremony.')
+    ] %}
+    <article{% if current_month in months %} aria-current="time"{% endif %}>
+      <p>{{ dates }}</p>
+      <h3>{{ name }} season{% if current_month in months %} <span class="season-marker">Current season</span>{% endif %}</h3>
+      <p>{{ description }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<figure class="school-quote">
+  <blockquote>“{{ site.grandmaster.message }}”</blockquote>
+  <figcaption>
+    {% if image_exists(site.grandmaster.image) %}<img src="{{ url_for('static', filename=site.grandmaster.image) }}" alt="" loading="lazy">{% endif %}
+    <span><b>{{ site.grandmaster.name }}</b><br>Grandmaster · Head of School</span>
+  </figcaption>
+</figure>
 {% endblock %}

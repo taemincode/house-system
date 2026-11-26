@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from flask import Flask, abort, render_template, request
-from digital import combined_board, feed, init_digital, WARSAW
+from digital import combined_board, feed, init_digital, now, WARSAW
 from datetime import datetime
 
 ROOT = Path(__file__).resolve().parent
@@ -44,7 +44,8 @@ def build_standings(houses, data):
         key = house['id']
         rows.append({**house, 'total': totals.get(key), 'rank': positions.get(key),
                      'gain': totals[key] - old_totals[key] if key in totals and key in old_totals else None,
-                     'movement': old_positions[key] - positions[key] if key in old_positions and key in positions else None})
+                     'movement': (old_positions[key] - positions[key]
+                                  if key in old_positions and key in positions and old_totals[key] > 0 else None)})
     if complete:
         rows.sort(key=lambda row: (-row['total'], row['name']))
     return {'rows': rows, 'complete': complete,
@@ -137,7 +138,8 @@ def events():
 
 @app.get('/about')
 def about():
-    return render_template('about.html', active='about', page_title='About', board=standings_data())
+    return render_template('about.html', active='about', page_title='About', board=standings_data(),
+                           current_month=datetime.fromtimestamp(now(), WARSAW).month)
 
 
 @app.errorhandler(404)

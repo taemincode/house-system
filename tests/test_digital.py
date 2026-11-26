@@ -267,6 +267,10 @@ class DigitalTests(unittest.TestCase):
         self.assertEqual(corrected['baseline_at'], original['baseline_at'])
         self.assertEqual({r['id']: r['gain'] for r in corrected['rows']}, totals)
         self.assertEqual(corrected['donation_total'], 267)
+        html = self.teacher.get('/').get_data(as_text=True)
+        self.assertNotIn('class="movement"', html)
+        self.assertIn('<span class="position">1</span>', html)
+        self.assertIn('(+85)', html)
 
     def test_unknown_manual_totals_remain_unknown(self):
         self.create(); self.login(); self.give(house='forests')

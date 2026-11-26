@@ -57,4 +57,3 @@ python -m unittest discover -s tests
 ## Acknowledgements
 This project was developed with the help of Codex, an AI assistant.
 Special thanks to Ms. Muszynska for her support.
-
