@@ -94,6 +94,9 @@ class AdminTests(unittest.TestCase):
 
     def test_all_editors_render_and_no_site_editor(self):
         self.login()
+        event = {'id': 'team-relay', 'name': 'Team relay', 'status': 'upcoming',
+                 'date': '2026-09-12', 'prizes': [], 'results': []}
+        (self.root / 'data/events.json').write_text(json.dumps([event]))
         paths = ['/admin/dashboard', '/admin/events', '/admin/events/new', '/admin/events/team-relay/edit',
                  '/admin/houses', '/admin/houses/rivers/teachers/new', '/admin/houses/rivers/teachers/0/edit',
                  '/admin/standings', '/admin/standings/new', '/admin/standings/0/edit',
