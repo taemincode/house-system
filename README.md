@@ -1,10 +1,6 @@
 # WIS Houses
 
-<<<<<<< HEAD
 A website dedicated to the House System of Wrolcaw International School. Created by Taemin Park (MYP5) for Service as Action.
-=======
-A website dedicated to the House System of Wrocław International School. Created by Taemin Park (MYP5) for Service as Action.
->>>>>>> publish
 
 ## Features
 - House Leaderboard: shows the current points of each house and their rankings.
