@@ -123,8 +123,17 @@ def baseline(board, ids):
         captured = int(datetime.fromisoformat(previous['date']).replace(tzinfo=WARSAW).timestamp()) if previous else now()
         db().execute('INSERT OR IGNORE INTO baselines VALUES (?,?,?)', (year, json.dumps(totals), captured))
         row = db().execute('SELECT * FROM baselines WHERE school_year=?', (year,)).fetchone()
-    return {'totals': json.loads(row['totals']), 'date': datetime.fromtimestamp(row['captured_at'], WARSAW).date().isoformat(),
-            'captured_at': row['captured_at']}
+    captured = datetime.fromtimestamp(row['captured_at'], WARSAW)
+    comparison_date = captured.date().isoformat()
+    totals = json.loads(row['totals'])
+    # Automatic baselines were seeded from the manual count at Warsaw midnight.
+    # Reconstruct that count when its history has been corrected or replaced.
+    if captured.time() == datetime.min.time() and not db().execute(
+            'SELECT 1 FROM settings WHERE key=?', (f'explicit_baseline:{year}',)).fetchone():
+        prior = max((s for s in board['snapshots'] if s['date'] <= comparison_date),
+                    key=lambda s: s['date'], default=None)
+        totals = {key: prior['totals'].get(key) if prior else 0 for key in ids}
+    return {'totals': totals, 'date': comparison_date, 'captured_at': row['captured_at']}
 
 
 def combined_board(houses, board, build):

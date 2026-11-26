@@ -140,6 +140,8 @@ def coin_settings():
                         current = standings_data()
                         conn.execute('INSERT OR REPLACE INTO baselines VALUES (?,?,?)',
                                      (current['school_year'],json.dumps({r['id']:r['total'] for r in current['rows']}),now()))
+                        conn.execute("INSERT OR REPLACE INTO settings VALUES (?, '1')",
+                                     (f"explicit_baseline:{current['school_year']}",))
                 flash('Comparison baseline updated. Future changes will be measured from now.', 'success')
             else:
                 if request.form.get('confirmed') != 'yes':

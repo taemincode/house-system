@@ -228,6 +228,7 @@ class DigitalTests(unittest.TestCase):
         self.assertNotIn('<img src=x onerror=alert(1)>',self.admin.get('/admin/awards/'+identifier).get_data(as_text=True))
 
     def test_manual_digital_donation_baseline_and_ties(self):
+        self.clock = int(datetime(2026, 9, 12, tzinfo=WARSAW).timestamp())
         self.create(); self.login()
         before=self.board()
         self.give(amount='5')
@@ -254,6 +255,18 @@ class DigitalTests(unittest.TestCase):
         api=self.teacher.get('/api/coins/today?summary=board').json
         self.assertEqual(api['summary']['donation_total'],after['donation_total'])
         self.assertIn('House standings',api['standings_html'])
+
+    def test_replaced_manual_history_uses_corrected_comparison(self):
+        original = self.board()
+        path = self.root / 'data/standings.json'
+        board = json.loads(path.read_text())
+        totals = {'rivers': 74, 'forests': 85, 'castles': 70, 'bridges': 38}
+        board['snapshots'] = [{'date': '2026-11-20', 'totals': totals}]
+        path.write_text(json.dumps(board))
+        corrected = self.board()
+        self.assertEqual(corrected['baseline_at'], original['baseline_at'])
+        self.assertEqual({r['id']: r['gain'] for r in corrected['rows']}, totals)
+        self.assertEqual(corrected['donation_total'], 267)
 
     def test_unknown_manual_totals_remain_unknown(self):
         self.create(); self.login(); self.give(house='forests')
