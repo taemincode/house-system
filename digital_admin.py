@@ -10,7 +10,7 @@ from flask import abort, current_app, flash, redirect, render_template, request,
 from werkzeug.security import generate_password_hash
 
 from admin import admin, atomic_json, choice, failure, load, save, teacher_profiles, text
-from digital import WARSAW, baseline, db, max_coins, now, school_year, transaction
+from digital import WARSAW, db, max_coins, now, school_year, transaction
 
 
 @admin.get('/accounts')
@@ -113,29 +113,13 @@ def award_detail(award_id):
 @admin.route('/coin-settings', methods=['GET', 'POST'])
 def coin_settings():
     board = load('standings')
-    comparison = baseline(board, [h['id'] for h in load('houses')])
     if request.method == 'POST':
         try:
-            action = choice('action', 'Action', ['limit', 'baseline', 'year'])
+            action = choice('action', 'Action', ['limit', 'year'])
             if action == 'limit':
                 limit = choice('max_coins', 'Maximum coins', [str(i) for i in range(1,101)])
                 db().execute("UPDATE settings SET value=? WHERE key='max_coins'", (limit,))
                 flash('Award limit updated.', 'success')
-            elif action == 'baseline':
-                if request.form.get('confirmed') != 'yes':
-                    raise ValueError('Confirm the new comparison baseline.')
-                from app import standings_data
-                # Serialize with manual saves and awards for one consistent baseline.
-                import fcntl
-                with (Path(current_app.config['DATA_DIR']) / '.admin-write.lock').open('a') as lock:
-                    fcntl.flock(lock, fcntl.LOCK_EX)
-                    with transaction() as conn:
-                        current = standings_data()
-                        conn.execute('INSERT OR REPLACE INTO baselines VALUES (?,?,?)',
-                                     (current['school_year'],json.dumps({r['id']:r['total'] for r in current['rows']}),now()))
-                        conn.execute("INSERT OR REPLACE INTO settings VALUES (?, '1')",
-                                     (f"explicit_baseline:{current['school_year']}",))
-                flash('Comparison baseline updated. Future changes will be measured from now.', 'success')
             else:
                 if request.form.get('confirmed') != 'yes':
                     raise ValueError('Confirm that you want to start a new school year.')
@@ -151,4 +135,4 @@ def coin_settings():
             return redirect(url_for('admin.coin_settings'))
         except ValueError as error:
             failure(error)
-    return render_template('admin/coin_settings.html', title='Coin settings', limit=max_coins(), board=board, comparison=comparison, calendar_year=school_year())
+    return render_template('admin/coin_settings.html', title='Coin settings', limit=max_coins(), board=board, calendar_year=school_year())

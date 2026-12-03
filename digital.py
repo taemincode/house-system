@@ -107,51 +107,32 @@ def max_coins():
     return int(db().execute("SELECT value FROM settings WHERE key='max_coins'").fetchone()[0])
 
 
-def active_sums(year):
-    return {r['house']: r['total'] for r in db().execute(
-        'SELECT house, SUM(amount) AS total FROM awards WHERE school_year=? AND reversed_at IS NULL GROUP BY house', (year,))}
-
-
-def baseline(board, ids):
-    """Persist the old comparison on first use. Only an explicit admin reset moves it."""
-    year = board['school_year']
-    row = db().execute('SELECT * FROM baselines WHERE school_year=?', (year,)).fetchone()
-    if row is None:
-        snapshots = sorted(board['snapshots'], key=lambda s: s['date'])
-        previous = snapshots[-2] if len(snapshots) > 1 else (snapshots[-1] if snapshots else None)
-        totals = {key: previous['totals'].get(key) if previous else None for key in ids}
-        captured = int(datetime.fromisoformat(previous['date']).replace(tzinfo=WARSAW).timestamp()) if previous else now()
-        db().execute('INSERT OR IGNORE INTO baselines VALUES (?,?,?)', (year, json.dumps(totals), captured))
-        row = db().execute('SELECT * FROM baselines WHERE school_year=?', (year,)).fetchone()
-    captured = datetime.fromtimestamp(row['captured_at'], WARSAW)
-    comparison_date = captured.date().isoformat()
-    totals = json.loads(row['totals'])
-    # Automatic baselines were seeded from the manual count at Warsaw midnight.
-    # Reconstruct that count when its history has been corrected or replaced.
-    if captured.time() == datetime.min.time() and not db().execute(
-            'SELECT 1 FROM settings WHERE key=?', (f'explicit_baseline:{year}',)).fetchone():
-        prior = max((s for s in board['snapshots'] if s['date'] <= comparison_date),
-                    key=lambda s: s['date'], default=None)
-        totals = {key: prior['totals'].get(key) if prior else 0 for key in ids}
-    return {'totals': totals, 'date': comparison_date, 'captured_at': row['captured_at']}
-
-
 def combined_board(houses, board, build):
-    build(houses, board)  # Validate original manual values before adding digital integers.
-    ids = [h['id'] for h in houses]
-    comparison = baseline(board, ids)
-    snapshots = sorted(board['snapshots'], key=lambda s: s['date'])
-    manual = snapshots[-1] if snapshots else {'date': None, 'totals': {}}
-    sums = active_sums(board['school_year'])
-    totals = {key: manual['totals'].get(key) + sums.get(key, 0)
-              if manual['totals'].get(key) is not None else None for key in ids}
+    build(houses, board)  # Validate manual counts before combining them with awards.
+    manual = max(board['snapshots'], key=lambda entry: entry['date'], default={'date': None, 'totals': {}})
+    cutoff = (int(datetime.fromisoformat(manual['date']).replace(tzinfo=WARSAW).timestamp())
+              if manual['date'] else None)
+    # Counts have day precision. Include awards active before the start of the
+    # count date in the baseline, even if they were subsequently reversed.
+    awards = db().execute("""
+        SELECT house,
+               SUM(CASE WHEN reversed_at IS NULL THEN amount ELSE 0 END) AS current_total,
+               SUM(CASE WHEN created_at < ? AND (reversed_at IS NULL OR reversed_at >= ?)
+                        THEN amount ELSE 0 END) AS prior_total
+        FROM awards WHERE school_year=? GROUP BY house
+    """, (cutoff, cutoff, board['school_year'])).fetchall()
+    sums = {row['house']: row['current_total'] for row in awards if row['current_total']}
+    prior = {row['house']: row['prior_total'] for row in awards}
+    counts = {h['id']: manual['totals'].get(h['id']) for h in houses}
+    totals = {key: value + sums.get(key, 0) for key, value in counts.items() if value is not None}
+    comparison = {key: value + prior.get(key, 0) for key, value in counts.items() if value is not None}
     # build_standings owns ranking and unknown/tied behavior. A synthetic comparison
     # avoids altering either the manual JSON history or individual digital records.
     result = build(houses, {'school_year': board['school_year'], 'snapshots': [
-        {'date': '0001-01-01', 'totals': comparison['totals']},
+        {'date': '0001-01-01', 'totals': comparison},
         {'date': '9999-12-31', 'totals': totals}]})
-    result.update(date=manual['date'], previous_date=comparison['date'], baseline_at=comparison['captured_at'],
-                  digital_totals=sums, donation_total=sum(totals.values()) if all(v is not None for v in totals.values()) else None)
+    result.update(date=manual['date'], previous_date=manual['date'], baseline_at=cutoff,
+                  digital_totals=sums, donation_total=sum(totals.values()) if len(totals) == len(houses) else None)
     return result
 
 
