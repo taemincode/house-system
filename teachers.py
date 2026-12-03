@@ -13,6 +13,7 @@ from flask import (Blueprint, abort, current_app, g, jsonify, redirect, render_t
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from admin import teacher_profiles
 from digital import db, feed, manual_data, max_coins, now, public_award, school_year, transaction
 
 teachers = Blueprint('teachers', __name__, url_prefix='/teacher')
@@ -42,10 +43,10 @@ def authenticated_teacher():
     g.teacher = g.teacher_session = None
     token = request.cookies.get(COOKIE, '')
     if token and len(token) <= 128:
-        row = db().execute('''SELECT s.*, a.username, a.display_name, a.must_change FROM teacher_sessions s
+        row = db().execute('''SELECT s.*, a.username, a.display_name, a.must_change, a.profile FROM teacher_sessions s
             JOIN accounts a ON a.id=s.teacher_id WHERE s.token_hash=? AND s.expires_at>?
             AND a.active=1 AND a.version=s.version''', (digest(token), now())).fetchone()
-        if row:
+        if row and row['profile'] in teacher_profiles():
             g.teacher_session = row
             g.teacher = {'id': row['teacher_id'], 'display_name': row['display_name'], 'username': row['username'], 'must_change': row['must_change']}
 
@@ -126,14 +127,15 @@ def login():
             conn.execute('DELETE FROM login_attempts WHERE attempted_at<?', (now() - 300,))
             blocked = any(conn.execute('SELECT COUNT(*) FROM login_attempts WHERE bucket=?', (b,)).fetchone()[0] >= 5 for b in buckets)
             account = conn.execute('SELECT * FROM accounts WHERE username=?', (username,)).fetchone()
+            eligible = account and account['active'] and account['profile'] in teacher_profiles()
             if blocked:
                 error, status = 'Too many attempts. Try again in five minutes.', 429
-            elif account and account['active'] and check_password_hash(account['password_hash'], password):
+            elif eligible and check_password_hash(account['password_hash'], password):
                 conn.executemany('DELETE FROM login_attempts WHERE bucket=?', [(b,) for b in buckets])
                 token = new_session(conn, account)
             else:
                 # A fixed dummy hash keeps unknown usernames from being a fast path.
-                if not account or not account['active']:
+                if not eligible:
                     check_password_hash(current_app.config['TEACHER_DUMMY_HASH'], password)
                 conn.executemany('INSERT INTO login_attempts VALUES (?,?)', [(b, now()) for b in buckets])
                 error, status = 'Username or password is incorrect.', 401
@@ -174,7 +176,7 @@ def password():
 def require_account(conn):
     """Recheck permissions while holding the write lock (reset/deactivation races)."""
     row = conn.execute('SELECT * FROM accounts WHERE id=?', (g.teacher['id'],)).fetchone()
-    if not row or not row['active'] or row['version'] != g.teacher_session['version'] or g.teacher_session['expires_at'] <= now():
+    if not row or not row['active'] or row['profile'] not in teacher_profiles() or row['version'] != g.teacher_session['version'] or g.teacher_session['expires_at'] <= now():
         abort(403, 'Your session ended. Please log in again.')
     return row
 

@@ -57,6 +57,11 @@ def load(name):
     return json.loads(data_path(name).read_text(encoding='utf-8'))
 
 
+def teacher_profiles():
+    return {json.dumps([h['id'], t['name']], ensure_ascii=False): f"{t['name']} · {h['name']}"
+            for h in load('houses') for t in h['teachers'] if t.get('name')}
+
+
 def version(name):
     return hashlib.sha256(data_path(name).read_bytes()).hexdigest()
 
@@ -392,41 +397,10 @@ def teacher_delete(house_id, index):
     return redirect(url_for('admin.houses'))
 
 
-def count_history(board):
-    """Read old total-only snapshots as additions without changing stored data."""
-    previous = {house['id']: 0 for house in load('houses')}
-    entries = []
-    for index, snapshot in sorted(enumerate(board['snapshots']), key=lambda item: item[1]['date']):
-        added = snapshot.get('added')
-        if added is None:
-            added = {}
-            for house_id, before in previous.items():
-                total = snapshot['totals'].get(house_id)
-                added[house_id] = total - before if type(total) is int and type(before) is int else None
-        entries.append((index, {**snapshot, 'added': dict(added)}))
-        previous = snapshot['totals']
-    return entries
-
-
-def recalculate_counts(board, entries):
-    """An edited, moved, or deleted addition also updates all later totals."""
-    totals = {house['id']: 0 for house in load('houses')}
-    for entry in sorted(entries, key=lambda item: item['date']):
-        for house_id in totals:
-            added = entry['added'].get(house_id)
-            if type(added) is not int:
-                raise ValueError('An earlier count has missing coins. Complete that entry before adding more coins.')
-            totals[house_id] += added
-            if not 0 <= totals[house_id] <= MAX_COINS:
-                raise ValueError('This change would make a house total negative or too large. Check the amounts and date.')
-        entry['totals'] = dict(totals)
-    board['snapshots'] = sorted(entries, key=lambda item: item['date'])
-
-
 @admin.get('/standings')
 def standings():
     board = load('standings')
-    counts = list(reversed(count_history(board)))
+    counts = sorted(enumerate(board['snapshots']), key=lambda item: item[1]['date'], reverse=True)
     return render_template('admin/standings.html', title='Coin counts', board=board, counts=counts)
 
 
@@ -434,11 +408,8 @@ def standings():
 @admin.route('/standings/<int:index>/edit', methods=['GET', 'POST'])
 def count_edit(index=None):
     board = load('standings')
-    history = count_history(board)
-    if index is not None:
-        row_at(board['snapshots'], index)
-    count = next((entry for original_index, entry in history if original_index == index), {'added': {}})
-    current_totals = history[-1][1]['totals'] if history else {house['id']: 0 for house in load('houses')}
+    snapshots = board['snapshots']
+    count = row_at(snapshots, index) if index is not None else {'totals': {}}
     if request.method == 'POST':
         try:
             confirmed()
@@ -447,18 +418,20 @@ def count_edit(index=None):
                 raise ValueError('The entry date cannot be in the future.')
             if any(s['date'] == counted for i, s in enumerate(board['snapshots']) if i != index):
                 raise ValueError('There is already an entry for this date. Edit that entry instead.')
-            added = {h['id']: integer(h['id'], f'{h["name"]} coins added') for h in load('houses')}
-            updated = {**count, 'date': counted, 'physical_counted_on': counted, 'added': added}
-            entries = [entry for original_index, entry in history if original_index != index]
-            entries.append(updated)
-            recalculate_counts(board, entries)
+            totals = {h['id']: integer('total_' + h['id'], f'{h["name"]} total') for h in load('houses')}
+            entry = {'date': counted, 'physical_counted_on': counted, 'totals': totals}
+            if index is None:
+                snapshots.append(entry)
+            else:
+                snapshots[index] = entry
+            snapshots.sort(key=lambda snapshot: snapshot['date'])
             save('standings', board)
             flash('Coin entry saved. The house totals have been updated.', 'success')
             return redirect(url_for('admin.standings'))
         except ValueError as error:
             failure(error)
-    return render_template('admin/count_form.html', title='Edit coins added' if index is not None else 'Add coins',
-                           count=count, board=board, current_totals=current_totals, editing=index is not None,
+    return render_template('admin/count_form.html', title='Edit count' if index is not None else 'Record count',
+                           count=count, board=board,
                            today=date.today().isoformat())
 
 
@@ -468,10 +441,9 @@ def count_delete(index):
     row_at(board['snapshots'], index)
     try:
         confirmed()
-        entries = [entry for original_index, entry in count_history(board) if original_index != index]
-        recalculate_counts(board, entries)
+        board['snapshots'].pop(index)
         save('standings', board)
-        flash('Entry deleted. Its added coins have been removed from the house totals.', 'success')
+        flash('Count deleted.', 'success')
     except ValueError as error:
         failure(error)
     return redirect(url_for('admin.standings'))

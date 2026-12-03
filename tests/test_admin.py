@@ -155,17 +155,16 @@ class AdminTests(unittest.TestCase):
     def test_count_confirmation_validation_and_history(self):
         self.login()
         original = self.contents('standings')
-        fields = dict(date='2026-09-12', rivers='20', castles='0', forests='30', bridges='10')
+        fields = dict(date='2026-09-12', total_rivers='20', total_castles='0', total_forests='30', total_bridges='10')
         self.client.post('/admin/standings/new', data=self.form('standings', **fields))
         self.assertEqual(self.contents('standings'), original)
         fields['confirmed'] = 'yes'
-        self.client.post('/admin/standings/new', data=self.form('standings', **{**fields, 'rivers': '-1'}))
+        self.client.post('/admin/standings/new', data=self.form('standings', **{**fields, 'total_rivers': '-1'}))
         self.assertEqual(self.contents('standings'), original)
         self.assertEqual(self.client.post('/admin/standings/new', data=self.form('standings', **fields)).status_code, 302)
         self.assertEqual(len(self.contents('standings')['snapshots']), len(original['snapshots']) + 1)
         saved = self.contents('standings')['snapshots'][-1]
-        self.assertEqual(saved['added'], {'rivers': 20, 'castles': 0, 'forests': 30, 'bridges': 10})
-        self.assertEqual(saved['totals'], {'rivers': 1304, 'castles': 1106, 'forests': 1012, 'bridges': 875})
+        self.assertEqual(saved['totals'], {'rivers': 20, 'castles': 0, 'forests': 30, 'bridges': 10})
         self.client.post('/admin/standings/new', data=self.form('standings', **fields))
         self.assertEqual(len(self.contents('standings')['snapshots']), len(original['snapshots']) + 1)
         self.client.post('/admin/standings/0/delete', data=self.form('standings'))
@@ -173,53 +172,52 @@ class AdminTests(unittest.TestCase):
         self.client.post('/admin/standings/0/delete', data=self.form('standings', confirmed='yes'))
         self.assertEqual(len(self.contents('standings')['snapshots']), len(original['snapshots']))
 
-    def test_backdated_addition_edit_move_and_delete_recalculate(self):
+    def test_backdated_counts_preserve_other_totals(self):
         self.login()
         original = self.contents('standings')
-        fields = dict(date='2026-09-08', rivers='5', castles='0', forests='0', bridges='0', confirmed='yes')
+        fields = dict(date='2026-09-08', total_rivers='5', total_castles='0', total_forests='0', total_bridges='0', confirmed='yes')
         self.assertEqual(self.client.post('/admin/standings/new', data=self.form('standings', **fields)).status_code, 302)
         snapshots = self.contents('standings')['snapshots']
-        self.assertEqual(snapshots[1]['totals']['rivers'], 1266)
-        self.assertEqual(snapshots[2]['totals']['rivers'], 1289)
-        fields['rivers'] = '10'
+        self.assertEqual(snapshots[1]['totals']['rivers'], 5)
+        self.assertEqual(snapshots[2]['totals']['rivers'], 1284)
+        fields['total_rivers'] = '10'
         self.client.post('/admin/standings/1/edit', data=self.form('standings', **fields))
-        self.assertEqual(self.contents('standings')['snapshots'][-1]['totals']['rivers'], 1294)
+        self.assertEqual(self.contents('standings')['snapshots'][-1]['totals']['rivers'], 1284)
         fields['date'] = '2026-09-12'
         self.client.post('/admin/standings/1/edit', data=self.form('standings', **fields))
         snapshots = self.contents('standings')['snapshots']
         self.assertEqual(snapshots[1]['totals'], original['snapshots'][-1]['totals'])
-        self.assertEqual(snapshots[2]['totals']['rivers'], 1294)
+        self.assertEqual(snapshots[2]['totals']['rivers'], 10)
         self.client.post('/admin/standings/2/delete', data=self.form('standings', confirmed='yes'))
         self.assertEqual(self.contents('standings')['snapshots'][-1]['totals'], original['snapshots'][-1]['totals'])
 
-    def test_legacy_counts_edit_as_additions_and_read_only_views(self):
+    def test_legacy_counts_edit_as_totals_and_read_only_views(self):
         self.login()
         original = self.contents('standings')
         html = self.client.get('/admin/standings/1/edit').get_data(as_text=True)
-        self.assertIn('Rivers coins added', html)
-        self.assertRegex(html, r'name="rivers" value="23"')
+        self.assertIn('Rivers total', html)
+        self.assertRegex(html, r'name="total_rivers" value="1284"')
         self.assertEqual(self.contents('standings'), original)
-        fields = dict(date='2026-09-12', rivers='10', castles='0', forests='0', bridges='0', confirmed='yes')
+        fields = dict(date='2026-09-12', total_rivers='10', total_castles='0', total_forests='0', total_bridges='0', confirmed='yes')
         self.client.post('/admin/standings/new', data=self.form('standings', **fields))
-        fields.update(date='2026-09-11', rivers='30', castles='16', forests='150', bridges='0')
+        fields.update(date='2026-09-11', total_rivers='30', total_castles='16', total_forests='150', total_bridges='0')
         self.client.post('/admin/standings/1/edit', data=self.form('standings', **fields))
         snapshots = self.contents('standings')['snapshots']
-        self.assertEqual(snapshots[1]['totals']['rivers'], 1291)
-        self.assertEqual(snapshots[2]['totals']['rivers'], 1301)
-        self.assertEqual(snapshots[2]['added']['rivers'], 10)
+        self.assertEqual(snapshots[1]['totals']['rivers'], 30)
+        self.assertEqual(snapshots[2]['totals']['rivers'], 10)
 
-    def test_first_addition_starts_at_zero_and_overflow_is_rejected(self):
+    def test_first_count_and_overflow_is_rejected(self):
         self.login()
         board = self.contents('standings')
         board['snapshots'] = []
         (self.root / 'data/standings.json').write_text(json.dumps(board))
-        fields = dict(date='2026-09-11', rivers='10', castles='20', forests='0', bridges='5', confirmed='yes')
+        fields = dict(date='2026-09-11', total_rivers='10', total_castles='20', total_forests='0', total_bridges='5', confirmed='yes')
         self.client.post('/admin/standings/new', data=self.form('standings', **fields))
         current = self.contents('standings')
         self.assertEqual(current['snapshots'][0]['totals'], {'rivers': 10, 'castles': 20, 'forests': 0, 'bridges': 5})
-        fields.update(date='2026-09-12', rivers='9007199254740991')
+        fields.update(date='2026-09-12', total_rivers='9007199254740992')
         response = self.client.post('/admin/standings/new', data=self.form('standings', **fields))
-        self.assertIn('too large', response.get_data(as_text=True))
+        self.assertIn('whole number', response.get_data(as_text=True))
         self.assertEqual(self.contents('standings'), current)
 
     def test_trophy_uploads_and_required_fields(self):

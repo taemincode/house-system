@@ -30,6 +30,11 @@ class DigitalTests(unittest.TestCase):
         self.config = dict(app.config)
         shutil.copytree(ROOT / 'data', self.root / 'data')
         shutil.copyfile(ROOT / 'tests/fixtures/standings.json', self.root / 'data/standings.json')
+        self.roster_path = self.root / 'data/houses.json'
+        roster = json.loads(self.roster_path.read_text())
+        roster[0]['teachers'][0]['name'] = 'DEMO Teacher'
+        self.roster_path.write_text(json.dumps(roster))
+        self.profile = json.dumps([roster[0]['id'], 'DEMO Teacher'])
         self.clock = int(datetime(2026,9,12,12,tzinfo=WARSAW).timestamp())
         auth = self.root / 'auth.json'
         auth.write_text(json.dumps({'password_hash':self.password_hash,'version':'demo-admin'}))
@@ -61,8 +66,8 @@ class DigitalTests(unittest.TestCase):
     def create(self, username='demo.teacher', active=True, changed=True):
         with app.app_context():
             identifier = secrets.token_hex(16)
-            db().execute('INSERT INTO accounts(id,username,display_name,password_hash,active,must_change,created_at) VALUES (?,?,?,?,?,?,?)',
-                         (identifier,username,'DEMO Teacher',self.password_hash,int(active),int(not changed),self.clock))
+            db().execute('INSERT INTO accounts(id,username,display_name,password_hash,active,must_change,created_at,profile) VALUES (?,?,?,?,?,?,?,?)',
+                         (identifier,username,'DEMO Teacher',self.password_hash,int(active),int(not changed),self.clock,self.profile))
             return identifier
 
     def login(self, client=None, username='demo.teacher', password=None):
@@ -95,7 +100,7 @@ class DigitalTests(unittest.TestCase):
     def test_admin_account_create_first_login_change_and_private_cookie(self):
         self.admin_login()
         self.admin.get('/admin/accounts/new')
-        response = self.admin_post('/admin/accounts/new',username='demo.new',display_name='DEMO New Teacher',password=self.temp_password,active='1',profile='')
+        response = self.admin_post('/admin/accounts/new',username='demo.new',display_name='DEMO New Teacher',password=self.temp_password,active='1',profile=self.profile)
         self.assertEqual(response.status_code,302)
         account = self.rows('SELECT * FROM accounts')[0]
         self.assertNotEqual(account['password_hash'],self.temp_password)
@@ -113,12 +118,27 @@ class DigitalTests(unittest.TestCase):
         self.assertEqual(self.teacher.get('/admin/accounts').status_code,302)
         self.assertEqual(self.admin.get('/teacher/give').status_code,302)
 
+    def test_accounts_require_current_roster_membership(self):
+        self.admin_login()
+        self.admin.get('/admin/accounts/new')
+        for profile in ('', 'unknown teacher'):
+            self.admin_post('/admin/accounts/new', username='demo.new', password=self.temp_password,
+                            active='1', profile=profile)
+        self.assertEqual(self.rows('SELECT * FROM accounts'), [])
+        self.create()
+        self.login()
+        roster = json.loads(self.roster_path.read_text())
+        roster[0]['teachers'].pop(0)
+        self.roster_path.write_text(json.dumps(roster))
+        self.assertEqual(self.teacher.get('/teacher/give').status_code, 302)
+        self.assertEqual(self.login().status_code, 401)
+
     def test_reset_deactivate_reactivate_invalidates_all_sessions(self):
         identifier = self.create()
         other = app.test_client()
         self.login(); self.login(other)
         self.admin_login(); self.admin.get('/admin/accounts/'+identifier+'/edit')
-        fields = dict(username='demo.teacher',display_name='DEMO Teacher',password='',active='0',profile='',version='1')
+        fields = dict(username='demo.teacher',display_name='DEMO Teacher',password='',active='0',profile=self.profile,version='1')
         response = self.admin_post('/admin/accounts/'+identifier+'/edit',**fields)
         self.assertEqual(response.status_code,302)
         for client in (self.teacher,other):
@@ -359,7 +379,7 @@ class DigitalTests(unittest.TestCase):
         self.admin_login(); self.admin.get('/admin/standings/new')
         path=self.root/'data/standings.json'
         self.admin_post('/admin/standings/new',_version=hashlib.sha256(path.read_bytes()).hexdigest(),
-                        date='2026-09-12',rivers='10',castles='0',forests='0',bridges='0',confirmed='yes')
+                        date='2026-09-12',total_rivers='1294',total_castles='0',total_forests='0',total_bridges='0',confirmed='yes')
         self.assertEqual(self.totals()['rivers'],1297)
         self.assertEqual(json.loads(path.read_text())['snapshots'][-1]['totals']['rivers'],1294)
         backup=self.root/'backup.sqlite3'
