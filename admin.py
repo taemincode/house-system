@@ -86,7 +86,10 @@ def csrf_token():
 def protect_admin():
     request.max_content_length = 40 * 1024 * 1024
     request.max_form_parts = 100
-    request.max_form_memory_size = 64 * 1024
+    # Multipart parsing needs room for a 64 KiB read plus a partial boundary.
+    # Use Flask's configured multipart limit and keep ordinary form posts small.
+    if request.mimetype != 'multipart/form-data':
+        request.max_form_memory_size = 64 * 1024
     auth = read_auth()
     if request.endpoint != 'admin.login':
         if not auth.get('password_hash') or session.get('admin_version') != auth.get('version'):

@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 from werkzeug.security import generate_password_hash
 
 from app import app, ROOT
@@ -269,6 +270,21 @@ class AdminTests(unittest.TestCase):
             html = self.client.get(path).get_data(as_text=True)
             self.assertNotIn('Choose an existing file', html)
             self.assertNotIn('_existing', html)
+
+    def test_teacher_photo_spanning_multipart_chunks(self):
+        self.login()
+        photo = io.BytesIO()
+        metadata = PngInfo()
+        # Line breaks near chunk boundaries make the multipart parser retain a partial delimiter.
+        metadata.add_text('Description', 'Photo caption\n' * 20000)
+        Image.new('RGB', (32, 32), 'red').save(photo, 'PNG', pnginfo=metadata)
+        photo.seek(0)
+        response = self.client.post('/admin/houses/rivers/teachers/0/edit', data=self.form(
+            'houses', name='Teacher', role='teacher', image_upload=(photo, 'portrait.png')))
+        self.assertEqual(response.status_code, 302)
+        saved = self.contents('houses')[0]['teachers'][0]['image']
+        with Image.open(self.root / 'static' / saved) as portrait:
+            self.assertEqual(portrait.size, (32, 32))
 
     def test_teacher_photo_preserved_or_removed(self):
         self.login()
