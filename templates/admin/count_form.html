@@ -1,8 +1,11 @@
 {% extends 'admin/base.html' %}{% from 'admin/macros.html' import tokens, field with context %}
 {% block content %}
 <div class="page-heading"><div><a class="back-link" href="{{ url_for('admin.standings') }}">← Coin counts</a><h1>{{ title }}</h1><p class="intro">{{ board.school_year }} · All fields are required.</p></div></div>
-<form method="post" class="editor" data-confirm="Are you sure you want to save these totals? This may change the house rankings and the coin changes shown on the website.">{{ tokens('standings') }}
+<form method="post" class="editor">{{ tokens('standings') }}
 <div class="notice">Enter each house’s full physical and event coin total as of the selected date. The leaderboard adds digital awards separately.</div>
+{% if existing_index is not none %}
+<p class="notice">A count already exists for {{ selected_date|dateformat('%d %B %Y') }}. <a class="button secondary" href="{{ url_for('admin.count_edit', index=existing_index) }}">Edit that count</a></p>
+{% endif %}
 <div class="panel">{{ field('date','Entry date',count.get('date',today),type='date',required=true,max=today) }}<div class="form-grid">{% for house in houses %}{{ field('total_' ~ house.id,house.name ~ ' total',count.totals.get(house.id,''),type='number',required=true,min=0,max=9007199254740991) }}{% endfor %}</div></div>
 <div class="notice warning"><label class="check"><input type="checkbox" name="confirmed" value="yes" required>I have checked the totals for all four houses and want to save this entry.</label></div>
 <div class="form-actions"><a class="button secondary" href="{{ url_for('admin.standings') }}">Cancel</a><button class="button primary" type="submit">Save count</button></div>

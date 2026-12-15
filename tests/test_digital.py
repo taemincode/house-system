@@ -255,7 +255,7 @@ class DigitalTests(unittest.TestCase):
         after=self.board()
         self.assertEqual(after['donation_total'],before['donation_total']+5)
         self.assertEqual(after['baseline_at'],before['baseline_at'])
-        self.assertEqual(next(r['gain'] for r in after['rows'] if r['id']=='rivers'),5)
+        self.assertEqual(next(r['gain'] for r in after['rows'] if r['id']=='rivers'),28)
         manual=json.loads((self.root/'data/standings.json').read_text())
         self.assertEqual(manual['snapshots'][-1]['totals']['rivers'],1284)
         manual['snapshots'][-1]['totals']['castles']=1289
@@ -265,44 +265,45 @@ class DigitalTests(unittest.TestCase):
         self.give(house='castles',amount='1')
         after=self.board()
         self.assertEqual(after['rows'][0]['id'],'castles')
-        self.assertEqual(after['rows'][0]['gain'],1)
+        self.assertEqual(after['rows'][0]['gain'],200)
         rivers=next(r for r in after['rows'] if r['id']=='rivers')
-        self.assertEqual(rivers['movement'],0)
+        self.assertEqual(rivers['movement'],-1)
         self.assertIn('Raised this school year',self.teacher.get('/about').get_data(as_text=True))
         api=self.teacher.get('/api/coins/today?summary=board').json
         self.assertEqual(api['summary']['donation_total'],after['donation_total'])
-        self.assertIn('House standings',api['standings_html'])
+        self.assertIn('Changes since 04 September 2026',api['standings_html'])
+        self.assertEqual(api['summary']['rows'][0]['gain'], 200)
 
     def test_replaced_manual_history_uses_corrected_comparison(self):
-        original = self.board()
         path = self.root / 'data/standings.json'
         board = json.loads(path.read_text())
         totals = {'rivers': 74, 'forests': 85, 'castles': 70, 'bridges': 38}
         board['snapshots'] = [{'date': '2026-11-20', 'totals': totals}]
         path.write_text(json.dumps(board))
         corrected = self.board()
-        self.assertGreater(corrected['baseline_at'], original['baseline_at'])
-        self.assertEqual(corrected['previous_date'], '2026-11-20')
-        self.assertEqual({r['id']: r['gain'] for r in corrected['rows']}, dict.fromkeys(totals, 0))
+        self.assertIsNone(corrected['baseline_at'])
+        self.assertIsNone(corrected['previous_date'])
+        self.assertEqual({r['id']: r['gain'] for r in corrected['rows']}, totals)
         self.assertEqual(corrected['donation_total'], 267)
         html = self.teacher.get('/').get_data(as_text=True)
-        self.assertIn('Rank unchanged', html)
+        self.assertNotIn('Rank unchanged', html)
         self.assertIn('<span class="position">1</span>', html)
-        self.assertIn('(+0)', html)
+        self.assertIn('(+85)', html)
 
-    def test_latest_count_includes_earlier_awards_in_baseline(self):
+    def test_previous_count_includes_only_earlier_digital_awards(self):
         self.create()
         self.login()
         self.give(amount='4')
         path = self.root / 'data/standings.json'
         board = json.loads(path.read_text())
-        board['snapshots'].insert(0, {'date': '2026-09-13', 'totals': dict.fromkeys(('rivers', 'castles', 'forests', 'bridges'), 100)})
+        for day, total in [('14', 110), ('13', 100)]:
+            board['snapshots'].insert(0, {'date': f'2026-09-{day}', 'totals': dict.fromkeys(('rivers', 'castles', 'forests', 'bridges'), total)})
         path.write_text(json.dumps(board))
         self.clock += 86400
         self.login()
         self.give(amount='2')
         rivers = next(row for row in self.board()['rows'] if row['id'] == 'rivers')
-        self.assertEqual((rivers['total'], rivers['gain']), (106, 2))
+        self.assertEqual((rivers['total'], rivers['gain']), (116, 12))
 
     def test_unknown_manual_totals_remain_unknown(self):
         self.create(); self.login(); self.give(house='forests')

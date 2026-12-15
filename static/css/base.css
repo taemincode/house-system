@@ -284,22 +284,53 @@ a:hover h2,a:hover h3,.text-link:hover {
   }
 }
 
+.diagonal-arrow {display:none}
+
+@media(max-width:700px), (pointer:coarse) {
+  .arrow-glyph {display:none}
+  .diagonal-arrow {display:inline-block;vertical-align:-.1em}
+}
+
 @media(max-width:700px) {
+  body {zoom:1}
   .shell {
-    padding:24px 20px;
+    padding:20px clamp(14px,4vw,24px) 28px;
   }
   .site-header {
     flex-wrap:wrap;
-    gap:10px;
+    gap:8px;
   }
   .brand {
-    font-size:25px;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-size:23px;
   }
-  .site-header nav {
+  .site-header nav[aria-label] {
     position:relative;
-    gap:23px;
-    font-size:16px;
+    display:grid;
+    grid-template-columns:repeat(4,minmax(max-content,1fr));
+    width:100%;
+    gap:2px;
+    border-bottom:1px solid var(--line);
+    font-size:15px;
   }
+  .site-header nav>a,.house-nav>summary,.site-header nav .nav-logout {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:44px;
+    padding:6px 3px;
+    border-bottom:3px solid transparent;
+  }
+  .site-header nav>a[aria-current=page],.house-nav>summary.active {
+    border-bottom-color:var(--ink);
+    color:var(--ink);
+    text-decoration:none;
+  }
+  .house-nav .active>span {text-decoration:none}
+  .site-header nav form {grid-column:4}
+  .site-header nav .nav-logout {width:100%}
   .page-title {
     margin:30px 0 20px;
   }
@@ -307,12 +338,11 @@ a:hover h2,a:hover h3,.text-link:hover {
     margin:26px 0 18px;
   }
   .house-menu {
-    left:0;
+    left:50%;
     right:auto;
-    max-width:calc(100vw - 40px);
-  }
-  .house-nav {
-    position:static;
+    top:calc(100% + 6px);
+    transform:translateX(-50%);
+    max-width:74vw;
   }
   .site-footer {
     margin-top:32px;
@@ -320,8 +350,7 @@ a:hover h2,a:hover h3,.text-link:hover {
 }
 
 @media(max-width:380px) {
-  .site-header nav {
-    gap:16px;
+  .site-header nav[aria-label] {
     font-size:15px;
   }
 }

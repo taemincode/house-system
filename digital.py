@@ -107,11 +107,7 @@ def max_coins():
     return int(db().execute("SELECT value FROM settings WHERE key='max_coins'").fetchone()[0])
 
 
-def combined_board(houses, board, build):
-    build(houses, board)  # Validate manual counts before combining them with awards.
-    manual = max(board['snapshots'], key=lambda entry: entry['date'], default={'date': None, 'totals': {}})
-    cutoff = (int(datetime.fromisoformat(manual['date']).replace(tzinfo=WARSAW).timestamp())
-              if manual['date'] else None)
+def digital_totals(year, cutoff):
     # Counts have day precision. Include awards active before the start of the
     # count date in the baseline, even if they were subsequently reversed.
     awards = db().execute("""
@@ -120,20 +116,10 @@ def combined_board(houses, board, build):
                SUM(CASE WHEN created_at < ? AND (reversed_at IS NULL OR reversed_at >= ?)
                         THEN amount ELSE 0 END) AS prior_total
         FROM awards WHERE school_year=? GROUP BY house
-    """, (cutoff, cutoff, board['school_year'])).fetchall()
-    sums = {row['house']: row['current_total'] for row in awards if row['current_total']}
+    """, (cutoff, cutoff, year)).fetchall()
+    current = {row['house']: row['current_total'] for row in awards if row['current_total']}
     prior = {row['house']: row['prior_total'] for row in awards}
-    counts = {h['id']: manual['totals'].get(h['id']) for h in houses}
-    totals = {key: value + sums.get(key, 0) for key, value in counts.items() if value is not None}
-    comparison = {key: value + prior.get(key, 0) for key, value in counts.items() if value is not None}
-    # build_standings owns ranking and unknown/tied behavior. A synthetic comparison
-    # avoids altering either the manual JSON history or individual digital records.
-    result = build(houses, {'school_year': board['school_year'], 'snapshots': [
-        {'date': '0001-01-01', 'totals': comparison},
-        {'date': '9999-12-31', 'totals': totals}]})
-    result.update(date=manual['date'], previous_date=manual['date'], baseline_at=cutoff,
-                  digital_totals=sums, donation_total=sum(totals.values()) if len(totals) == len(houses) else None)
-    return result
+    return current, prior
 
 
 def public_award(row):

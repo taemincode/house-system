@@ -1,11 +1,10 @@
 """WIS Houses: public pages and a separate password-protected admin area."""
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Flask, abort, render_template, request
-from digital import combined_board, feed, init_digital, now, WARSAW
-from datetime import datetime
+from digital import digital_totals, feed, init_digital, now, WARSAW
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__)
@@ -22,36 +21,42 @@ def ranks(totals):
             for key, value in totals.items()}
 
 
-def build_standings(houses, data):
+def build_standings(houses, data, include_digital=False):
     snapshots = sorted(data['snapshots'], key=lambda s: date.fromisoformat(s['date']))
     current = snapshots[-1] if snapshots else {'date': None, 'totals': {}}
     previous = snapshots[-2] if len(snapshots) > 1 else None
     ids = [h['id'] for h in houses]
 
-    def valid_totals(snapshot):
+    cutoff = (int(datetime.fromisoformat(previous['date']).replace(tzinfo=WARSAW).timestamp())
+              if previous else None)
+    awards, prior_awards = digital_totals(data['school_year'], cutoff) if include_digital else ({}, {})
+
+    def valid_totals(snapshot, digital):
         totals = snapshot.get('totals', {}) if snapshot else {}
         for value in totals.values():
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError('House totals must be non-negative integers or null.')
-        return {key: totals[key] for key in ids if totals.get(key) is not None}
+        return {key: totals[key] + digital.get(key, 0) for key in ids if totals.get(key) is not None}
 
-    totals, old_totals = valid_totals(current), valid_totals(previous)
+    totals, old_totals = valid_totals(current, awards), valid_totals(previous, prior_awards)
     complete = len(totals) == len(ids)
     positions = ranks(totals) if complete else {}
     old_positions = ranks(old_totals) if len(old_totals) == len(ids) else {}
     rows = []
     for house in houses:
         key = house['id']
+        baseline = old_totals.get(key) if previous else 0
         rows.append({**house, 'total': totals.get(key), 'rank': positions.get(key),
-                     'gain': totals[key] - old_totals[key] if key in totals and key in old_totals else None,
+                     'gain': totals[key] - baseline if key in totals and baseline is not None else None,
                      'movement': (old_positions[key] - positions[key]
-                                  if key in old_positions and key in positions and old_totals[key] > 0 else None)})
+                                  if key in old_positions and key in positions else None)})
     if complete:
         rows.sort(key=lambda row: (-row['total'], row['name']))
     return {'rows': rows, 'complete': complete,
             'tied': complete and len(set(totals.values())) != len(ids),
             'date': current['date'], 'previous_date': previous['date'] if previous else None,
-            'school_year': data['school_year']}
+            'school_year': data['school_year'], 'baseline_at': cutoff, 'digital_totals': awards,
+            'donation_total': sum(totals.values()) if complete else None}
 
 
 @app.template_filter('number')
@@ -95,7 +100,7 @@ def shared():
 
 
 def standings_data():
-    return combined_board(read_data('houses'), read_data('standings'), build_standings)
+    return build_standings(read_data('houses'), read_data('standings'), include_digital=True)
 
 
 def events_data():

@@ -4,7 +4,7 @@
 {%- endmacro %}
 {% macro field(name, label, value='', type='text', required=false, help='', min=none, max=none, maxlength=200) -%}
 <label class="field"><span>{{ label }}{% if required %} <span class="required" aria-hidden="true">*</span>{% endif %}</span>
-<input type="{{ type }}" name="{{ name }}" value="{{ request.form.get(name, value if value is not none else '') }}" {% if required %}required{% endif %} {% if min is not none %}min="{{ min }}"{% endif %} {% if max is not none %}max="{{ max }}"{% endif %} {% if type == 'number' %}step="1"{% endif %} maxlength="{{ maxlength }}">
+<input type="{{ type }}" name="{{ name }}" value="{{ request.form.get(name, value if value is not none else '') }}" {% if required %}required{% endif %} {% if min is not none %}min="{{ min }}"{% endif %} {% if max is not none %}max="{{ max }}"{% endif %} {% if type == 'number' %}step="1" inputmode="numeric"{% endif %} maxlength="{{ maxlength }}">
 {% if help %}<small>{{ help }}</small>{% endif %}</label>
 {%- endmacro %}
 {% macro assets(name, label, current='', accept='', required=true) -%}

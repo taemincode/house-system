@@ -1,3 +1,4 @@
+{% from 'partials/icons.html' import diagonal_arrow %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -12,7 +13,7 @@
 <div class="admin-shell">
   <header class="admin-header">
     <a class="brand" href="{{ url_for('admin.dashboard') if session.get('admin_version') else url_for('admin.login') }}">WIS HOUSES <span>Admin</span></a>
-    {% if session.get('admin_version') %}<div class="header-actions"><a href="{{ url_for('standings') }}" target="_blank" rel="noopener">View website ↗</a><form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary" type="submit">Log out</button></form></div>{% endif %}
+    {% if session.get('admin_version') %}<div class="header-actions"><a href="{{ url_for('standings') }}" target="_blank" rel="noopener">View website {{ diagonal_arrow() }}</a><a href="{{ url_for('admin.password') }}">Change password</a><form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary" type="submit">Log out</button></form></div>{% endif %}
   </header>
   {% if session.get('admin_version') %}
   {% set section = request.endpoint.split('.')[-1] %}

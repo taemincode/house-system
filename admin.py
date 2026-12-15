@@ -10,7 +10,8 @@ import secrets
 import tempfile
 import time
 from collections import defaultdict, deque
-from datetime import date, timedelta
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import click
@@ -18,6 +19,8 @@ from flask import (Blueprint, abort, current_app, flash, redirect, render_templa
                    request, session, url_for)
 from PIL import Image, UnidentifiedImageError
 from werkzeug.security import check_password_hash, generate_password_hash
+
+from digital import now, WARSAW
 
 admin = Blueprint('admin', __name__, url_prefix='/admin')
 EDITABLE = {'events', 'houses', 'standings', 'trophies'}
@@ -45,6 +48,22 @@ def atomic_json(path, value):
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+@contextmanager
+def locked_auth():
+    path = Path(current_app.config['ADMIN_AUTH_FILE'])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield read_auth()
+
+
+def write_password(auth, password):
+    updated = {**auth, 'password_hash': generate_password_hash(password), 'version': secrets.token_hex(16),
+               'secret_key': auth.get('secret_key') or secrets.token_hex(32)}
+    atomic_json(current_app.config['ADMIN_AUTH_FILE'], updated)
+    return updated['version']
 
 
 def data_path(name):
@@ -91,8 +110,10 @@ def protect_admin():
     if request.mimetype != 'multipart/form-data':
         request.max_form_memory_size = 64 * 1024
     auth = read_auth()
+    if 'admin_version' in session and session['admin_version'] != auth.get('version'):
+        session.clear()
     if request.endpoint != 'admin.login':
-        if not auth.get('password_hash') or session.get('admin_version') != auth.get('version'):
+        if not auth.get('password_hash') or not auth.get('version') or session.get('admin_version') != auth['version']:
             return redirect(url_for('admin.login'))
     if request.method == 'POST':
         token = request.form.get('_csrf', '')
@@ -127,7 +148,8 @@ def admin_error(error):
 @admin.route('/', methods=['GET', 'POST'])
 def login():
     auth = read_auth()
-    if auth.get('password_hash') and session.get('admin_version') == auth.get('version'):
+    configured = bool(auth.get('password_hash') and auth.get('version'))
+    if configured and session.get('admin_version') == auth['version']:
         return redirect(url_for('admin.dashboard'))
     error, status = None, 200
     if request.method == 'POST':
@@ -140,9 +162,10 @@ def login():
         failures = attempts[key]
         while failures and failures[0] < now - 300:
             failures.popleft()
+        password = request.form.get('password', '')
         if len(failures) >= 5:
             error, status = 'Too many attempts. Please wait five minutes and try again.', 429
-        elif auth.get('password_hash') and check_password_hash(auth['password_hash'], request.form.get('password', '')[:1024]):
+        elif configured and len(password) <= 1024 and check_password_hash(auth['password_hash'], password):
             attempts.pop(key, None)
             session.clear()
             session['admin_version'] = auth['version']
@@ -152,13 +175,42 @@ def login():
             failures.append(now)
             error, status = 'The password is incorrect. Please try again.', 401
     return render_template('admin/login.html', title='Admin login', error=error,
-                           configured=bool(auth.get('password_hash'))), status
+                           configured=configured), status
 
 
 @admin.post('/logout')
 def logout():
     session.clear()
     return redirect(url_for('admin.login'))
+
+
+@admin.route('/password', methods=['GET', 'POST'])
+def password():
+    error = None
+    if request.method == 'POST':
+        current = request.form.get('current_password', '')
+        new = request.form.get('new_password', '')
+        with locked_auth() as auth:
+            if session.get('admin_version') != auth.get('version'):
+                session.clear()
+                return redirect(url_for('admin.login'))
+            if len(current) > 1024 or not check_password_hash(auth['password_hash'], current):
+                error = 'The current password is incorrect.'
+            elif not 8 <= len(new) <= 1024:
+                error = 'Use between 8 and 1,024 characters for the new password.'
+            elif new != request.form.get('confirm_password'):
+                error = 'The new passwords do not match.'
+            elif current == new:
+                error = 'Choose a different new password.'
+            else:
+                version = write_password(auth, new)
+                Path(current_app.config['ADMIN_AUTH_FILE']).with_name('admin-initial-password.txt').unlink(missing_ok=True)
+                session.clear()
+                session['admin_version'] = version
+                session.permanent = True
+                flash('Password changed. Your other admin sessions have been signed out.', 'success')
+                return redirect(url_for('admin.dashboard'))
+    return render_template('admin/password.html', title='Change password', error=error), 400 if error else 200
 
 
 @admin.get('/dashboard')
@@ -412,15 +464,19 @@ def standings():
 def count_edit(index=None):
     board = load('standings')
     snapshots = board['snapshots']
+    today = datetime.fromtimestamp(now(), WARSAW).date().isoformat()
     count = row_at(snapshots, index) if index is not None else {'totals': {}}
+    selected_date = request.form.get('date', count.get('date', today))
+    existing_index = next((i for i, entry in enumerate(snapshots)
+                           if i != index and entry['date'] == selected_date), None)
     if request.method == 'POST':
         try:
             confirmed()
             counted = calendar_date('date', 'Entry date', True)
-            if counted > date.today().isoformat():
+            if counted > today:
                 raise ValueError('The entry date cannot be in the future.')
-            if any(s['date'] == counted for i, s in enumerate(board['snapshots']) if i != index):
-                raise ValueError('There is already an entry for this date. Edit that entry instead.')
+            if existing_index is not None:
+                raise ValueError('Choose a different date or edit the existing count.')
             totals = {h['id']: integer('total_' + h['id'], f'{h["name"]} total') for h in load('houses')}
             entry = {'date': counted, 'physical_counted_on': counted, 'totals': totals}
             if index is None:
@@ -434,8 +490,8 @@ def count_edit(index=None):
         except ValueError as error:
             failure(error)
     return render_template('admin/count_form.html', title='Edit count' if index is not None else 'Record count',
-                           count=count, board=board,
-                           today=date.today().isoformat())
+                           count=count, board=board, today=today, existing_index=existing_index,
+                           selected_date=selected_date)
 
 
 @admin.post('/standings/<int:index>/delete')
@@ -529,19 +585,16 @@ def init_admin(app):
     def admin_password(generate):
         """Set or reset the admin password; this signs out existing sessions."""
         password = secrets.token_urlsafe(20) if generate else click.prompt('New admin password', hide_input=True, confirmation_prompt=True)
-        if len(password) < 8:
-            raise click.ClickException('Use at least 8 characters.')
-        with app.app_context():
-            existing = read_auth()
-        auth = {'password_hash': generate_password_hash(password), 'version': secrets.token_hex(16),
-                'secret_key': existing.get('secret_key') or secrets.token_hex(32)}
-        atomic_json(app.config['ADMIN_AUTH_FILE'], auth)
-        initial = Path(app.config['ADMIN_AUTH_FILE']).parent / 'admin-initial-password.txt'
-        if generate:
-            descriptor = os.open(initial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(descriptor, 'w') as output:
-                output.write(f'Admin login: /admin\nPassword: {password}\n\nTo change it: .venv/bin/flask --app app admin-password\n')
-            click.echo(f'Initial password saved to {initial}. Restart Flask before signing in.')
-        else:
-            initial.unlink(missing_ok=True)
-            click.echo('Admin password updated. Restart Flask before signing in.')
+        if not 8 <= len(password) <= 1024:
+            raise click.ClickException('Use between 8 and 1,024 characters.')
+        with locked_auth() as auth:
+            write_password(auth, password)
+            initial = Path(app.config['ADMIN_AUTH_FILE']).parent / 'admin-initial-password.txt'
+            if generate:
+                descriptor = os.open(initial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(descriptor, 'w') as output:
+                    output.write(f'Admin login: /admin\nPassword: {password}\n\nTo change it: .venv/bin/flask --app app admin-password\n')
+                click.echo(f'Initial password saved to {initial}. Restart Flask before signing in.')
+            else:
+                initial.unlink(missing_ok=True)
+                click.echo('Admin password updated. Restart Flask before signing in.')

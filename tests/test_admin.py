@@ -5,7 +5,7 @@ import re
 import shutil
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from PIL import Image
@@ -83,6 +83,26 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(self.client.post('/admin/events/new', data={'name': 'Forbidden'}).status_code, 400)
         self.client.post('/admin/logout', data={'_csrf': self.token()})
         self.assertEqual(self.client.get('/admin/dashboard').status_code, 302)
+
+    def test_change_password_and_sign_in_again(self):
+        path = '/admin/password'
+        self.assertEqual(self.client.get(path).status_code, 302)
+        self.login()
+        old_session = app.test_client()
+        old_session.set_cookie('wis_admin', self.client.get_cookie('wis_admin', path='/admin').value, path='/admin')
+        fields = {'_csrf': self.token(), 'current_password': 'correct-test-password',
+                  'new_password': 'updated-test-password', 'confirm_password': 'updated-test-password'}
+        original = self.auth.read_bytes()
+        for change in [{'_csrf': ''}, {'current_password': 'incorrect'}, {'confirm_password': 'different'},
+                       {'new_password': 'short', 'confirm_password': 'short'}]:
+            self.assertEqual(self.client.post(path, data={**fields, **change}).status_code, 400)
+            self.assertEqual(self.auth.read_bytes(), original)
+        self.assertEqual(self.client.post(path, data=fields).status_code, 302)
+        self.assertEqual(self.client.get('/admin/dashboard').status_code, 200)
+        self.assertEqual(old_session.get('/admin/dashboard').status_code, 302)
+        self.client.post('/admin/logout', data={'_csrf': self.token()})
+        self.assertEqual(self.client.post('/admin', data={'_csrf': self.token(), 'password': fields['current_password']}).status_code, 401)
+        self.assertEqual(self.client.post('/admin', data={'_csrf': self.token(), 'password': fields['new_password']}).status_code, 302)
 
     def test_rate_limit_and_password_rotation(self):
         for _ in range(5):
@@ -172,6 +192,21 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(len(self.contents('standings')['snapshots']), len(original['snapshots']) + 1)
         self.client.post('/admin/standings/0/delete', data=self.form('standings', confirmed='yes'))
         self.assertEqual(len(self.contents('standings')['snapshots']), len(original['snapshots']))
+
+    def test_count_date_uses_warsaw_and_links_to_existing_entry(self):
+        self.login()
+        # 00:30 on 12 September in Warsaw.
+        app.config['COINS_CLOCK'] = lambda: datetime(2026, 9, 11, 22, 30, tzinfo=timezone.utc).timestamp()
+        path = '/admin/standings/new'
+        page = self.client.get(path).get_data(as_text=True)
+        self.assertIn('name="date" value="2026-09-12"', page)
+        self.assertIn('max="2026-09-12"', page)
+        fields = dict(date='2026-09-12', confirmed='yes', total_rivers='1', total_bridges='2',
+                      total_forests='3', total_castles='4')
+        self.assertEqual(self.client.post(path, data=self.form('standings', **fields)).status_code, 302)
+        page = self.client.get(path).get_data(as_text=True)
+        self.assertIn('href="/admin/standings/2/edit">Edit that count</a>', page)
+        self.assertEqual(len(self.contents('standings')['snapshots']), 3)
 
     def test_backdated_counts_preserve_other_totals(self):
         self.login()

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'partials/icons.html' import diagonal_arrow %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}">{% endblock %}
 {% block content %}
 <header class="about-hero">
@@ -11,7 +12,7 @@
     {% for house in houses %}
     <a class="house-tile {{ house.id }}" href="{{ url_for('house', slug=house.id) }}">
       {% if image_exists(house.logo) %}<img src="{{ url_for('static', filename=house.logo) }}" alt="">{% endif %}
-      <span>{{ house.name }} <span aria-hidden="true">↗</span></span>
+      <span>{{ house.name }} <span aria-hidden="true">{{ diagonal_arrow() }}</span></span>
     </a>
     {% endfor %}
   </nav>
@@ -64,7 +65,8 @@
 <figure class="school-quote">
   <blockquote>“{{ site.grandmaster.message }}”</blockquote>
   <figcaption>
-    {% if image_exists(site.grandmaster.image) %}<img src="{{ url_for('static', filename=site.grandmaster.image) }}" alt="" loading="lazy">{% endif %}
+    {% set portrait = site.grandmaster.image or 'images/grandmaster/ms-bieniek.webp' %}
+    {% if image_exists(portrait) %}<img src="{{ url_for('static', filename=portrait) }}" width="128" height="128" alt="" loading="lazy">{% endif %}
     <span><b>{{ site.grandmaster.name }}</b><br>Grandmaster · Head of School</span>
   </figcaption>
 </figure>

@@ -67,39 +67,67 @@
   margin-top:8px;
 }
 
+.results-panel {
+  margin-top:26px;
+}
+
+.results-panel .section-heading {
+  display:table;
+  margin:0;
+  padding:10px 20px;
+  border-radius:8px 8px 0 0;
+  background:var(--house);
+}
+
 .recent-results {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:16px 18px;
+  border:1px solid var(--line);
+  border-top:3px solid var(--house);
+  border-radius:0 0 8px 8px;
 }
 
 .recent-result {
-  border-top:3px solid var(--ink);
-  padding-top:16px;
-  display:flex;
-  justify-content:space-between;
-  align-items:start;
-  gap:15px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) fit-content(45%);
+  align-items:center;
+  gap:10px 16px;
+  padding:16px 20px;
+}
+
+.recent-result+.recent-result {
+  border-top:1px solid var(--line);
+}
+
+.recent-result:hover,.recent-result:focus-visible {
+  background:var(--tint);
 }
 
 .recent-result h3 {
   font-size:20px;
-  letter-spacing:-.8px;
-  line-height:1.2;
+  letter-spacing:-.7px;
+  overflow-wrap:anywhere;
 }
 
-.recent-result p {
-  font-size:16px;
-  margin-top:10px;
+.recent-result p,.results-empty {
+  font-size:15px;
+  color:#555;
+  line-height:1.45;
 }
+
+.recent-result p {margin-top:5px}
+.results-empty {padding:18px 20px}
 
 .result-points {
-  font-size:30px;
-  font-weight:800;
-  letter-spacing:-2.3px;
-  line-height:1;
-  white-space:nowrap;
+  margin-left:auto;
+  padding:7px 12px;
+  background:var(--tint);
+  border-radius:6px;
+  font-size:22px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
 }
+
+.result-points small {font-size:13px}
 
 .staff-grid {
   display:grid;
@@ -267,7 +295,9 @@
     padding:7px;
   }
   .house-stats {
-    gap:30px;
+    flex-wrap:wrap;
+    overflow-wrap:anywhere;
+    gap:12px 30px;
     margin-top:22px;
   }
   .stat-value {
@@ -280,22 +310,9 @@
   .stat-label {
     font-size:16px;
   }
-  .recent-results {
-    grid-template-columns:1fr;
-    gap:18px;
-  }
-  .recent-result {
-    padding-top:17px;
-  }
-  .recent-result h3 {
-    font-size:20px;
-  }
-  .recent-result p {
-    font-size:16px;
-  }
-  .result-points {
-    font-size:28px;
-  }
+  .recent-result {padding:14px 16px}
+  .recent-result h3 {font-size:18px}
+  .result-points {font-size:18px}
   .staff-grid {
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:18px 14px;

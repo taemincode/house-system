@@ -115,3 +115,24 @@ fieldset legend {font-size:21px;font-weight:700;padding:0 8px;letter-spacing:-.5
  .notice {padding:18px}
  .count-grid strong {font-size:26px}
 }
+
+.diagonal-arrow {display:none}
+
+@media(max-width:700px) {
+  .arrow-glyph {display:none}
+  .diagonal-arrow {display:inline-block;vertical-align:-.1em}
+ .admin-header {gap:12px}
+ .header-actions {gap:6px 12px;flex-wrap:wrap}
+ .header-actions>a {display:inline-flex;align-items:center;gap:4px;min-height:44px}
+ .header-actions .button {appearance:none;background:#242422;color:#fff;border-color:#242422}
+ .admin-nav {overflow:visible}
+ .admin-nav a {min-height:44px;display:grid;place-items:center}
+ .page-heading>.button {width:100%}
+ .panel-heading,.actions,.form-actions {flex-wrap:wrap}
+ .form-actions>.button {flex:1}
+ .field input,.field select {min-width:0;max-width:100%}
+ .check {min-height:44px;align-items:center;margin:0}
+ .check input {margin:0;width:22px;height:22px}
+ .delete-disclosure summary {min-height:44px}
+ .count-grid strong,.item,.panel-heading>div {overflow-wrap:anywhere}
+}

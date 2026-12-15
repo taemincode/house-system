@@ -81,7 +81,14 @@
 .school-quote {border-left:5px solid var(--lime);padding:4px 0 4px clamp(20px,3vw,44px)}
 .school-quote blockquote {font:italic clamp(22px,2.5vw,36px)/1.3 Georgia,serif;max-width:58ch;margin:0}
 .school-quote figcaption {display:flex;align-items:center;gap:12px;margin-top:20px;font-size:14px;line-height:1.45}
-.school-quote img {width:48px;height:48px;object-fit:cover;border-radius:50%}
+.school-quote img {
+  width:clamp(88px,18vw,128px);
+  height:auto;
+  aspect-ratio:1;
+  flex:none;
+  object-fit:cover;
+  border-radius:50%;
+}
 
 @media(max-width:720px) {
   .about-hero,.scoring {grid-template-columns:1fr}

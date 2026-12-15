@@ -176,91 +176,91 @@
   }
 }
 
-@media(max-width:550px) {
-  .comparison {
-    font-size:18px;
-    margin-bottom:32px;
+/* Keep the podium's desktop reading order visually centered on first place. */
+.podium {row-gap:0}
+.podium-column:nth-child(1) {grid-column:2;grid-row:1}
+.podium-column:nth-child(2) {grid-column:1;grid-row:1}
+.podium-column:nth-child(3) {grid-column:3;grid-row:1}
+.podium.four-steps {grid-template-columns:repeat(4,minmax(0,1fr))}
+.four-steps .score-line {flex-wrap:wrap}
+.podium .fourth {grid-column:1 / -1}
+.board-key,.ranking-crest,.score-track {display:none}
+
+@media(max-width:700px) {
+  .page-title {
+    font-size:clamp(34px,8.8vw,46px);
+    margin:24px 0 6px;
   }
-  .podium {
-    gap:8px;
+  .comparison {font-size:14px;color:#565650;line-height:1.45;margin:0 0 22px}
+  #standings-live {--rank-width:32px;--card-padding:14px;--card-gap:10px}
+  .board-key {
+    display:grid;
+    grid-template-columns:var(--rank-width) 1fr auto;
+    gap:var(--card-gap);
+    padding:0 var(--card-padding) 8px;
+    color:#65655f;
+    text-transform:uppercase;
+    letter-spacing:.09em;
+    font-size:10px;
+    font-weight:700;
   }
-  .house-name {
-    font-size:20px;
-    letter-spacing:-.7px;
+  .rankings {display:flex;flex-direction:column;align-items:stretch;gap:8px}
+  .rankings .ranking-row {
+    position:relative;
+    display:grid;
+    grid-template-columns:var(--rank-width) 42px minmax(0,1fr) fit-content(40%);
+    grid-template-areas:"rank crest house coins";
+    align-items:center;
+    text-align:left;
+    column-gap:var(--card-gap);
+    min-height:78px;
+    padding:12px var(--card-padding) 15px;
+    margin:0;
+    border:1px solid #deded9;
+    border-radius:12px;
+    background:white;
+    overflow:hidden;
   }
-  .score-line {
-    gap:4px;
-    margin:10px 0 18px;
+  .ranking-row[data-leader] {background:var(--tint);border-color:color-mix(in srgb,var(--house) 48%,white)}
+  .ranking-row:active {background:var(--tint)}
+  .ranking-row .step {display:contents}
+  .ranking-row .rank-group {grid-area:rank;flex-direction:column;gap:3px}
+  .ranking-row .position {font-size:23px;letter-spacing:-.06em}
+  .ranking-row .movement {font-size:11px;background:transparent;padding:0}
+  .ranking-row .movement.unchanged {display:none}
+  .ranking-crest {
+    grid-area:crest;
+    display:block;
+    width:42px;
+    height:42px;
+    padding:3px;
+    border-radius:50%;
+    background:white;
+    object-fit:contain;
+    box-shadow:0 0 0 1px var(--tint);
   }
-  .score {
-    font-size:clamp(20px,5.2vw,28px);
+  .ranking-row .house-name {grid-area:house;font-size:clamp(19px,5vw,24px);letter-spacing:-.045em;overflow-wrap:anywhere}
+  .ranking-row .score-line {grid-area:coins;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;margin:0}
+  .ranking-row .score {font-size:clamp(23px,6.6vw,32px);max-width:100%;overflow-wrap:anywhere}
+  .ranking-row .coin-count {max-width:100%}
+  .ranking-row .gain {font-size:13px;letter-spacing:0;white-space:normal;overflow-wrap:anywhere}
+  .score-track {
+    display:block;
+    position:absolute;
+    inset:auto 0 0;
+    width:100%;
+    height:3px;
+    background:#f0f0ec;
+    color:var(--house);
   }
-  .gain {
-    font-size:12px;
-  }
-  .position {
-    font-size:48px;
-  }
-  .movement {
-    font-size:16px;
-    padding:7px;
-    border-radius:5px;
-  }
-  .rank-group {
-    gap:7px;
-  }
-  .first {
-    --height:155px;
-  }
-  .second {
-    --height:110px;
-  }
-  .third {
-    --height:78px;
-  }
-  .fourth {
-    padding:16px 12px;
-    gap:18px;
-    margin-top:22px;
-    border-left-width:9px;
-  }
-  .fourth .position {
-    font-size:32px;
-  }
-  .fourth .house-name {
-    font-size:22px;
-  }
-  .fourth .score {
-    font-size:26px;
-  }
-  .fourth .movement {
-    font-size:17px;
-    padding:7px;
-  }
-  .fourth .score-line {
-    gap:4px;
-  }
+  .update-date {margin-top:16px;font-size:13px}
+  .today-panel:has(.today-stage[hidden]) {background:transparent;margin-top:12px}
+  .today-panel>.coin-empty {display:flex;align-items:center;gap:8px;padding:0;font-size:13px}
+  .today-panel>.coin-empty::before {content:"";width:6px;height:6px;border-radius:50%;background:#a5a59c;flex:none}
 }
 
 @media(max-width:360px) {
-  .podium .house-name {
-    font-size:18px;
-  }
-  .podium .score {
-    font-size:20px;
-  }
-  .podium .position {
-    font-size:42px;
-  }
-  .podium .rank-group {
-    gap:4px;
-  }
-  .fourth {
-    gap:12px;
-  }
-  .fourth .house-name {
-    font-size:18px;
-  }
+  #standings-live {--rank-width:26px;--card-padding:10px;--card-gap:8px}
 }
 
 /* Leave room for the three-entry activity panel on laptop-height screens. */

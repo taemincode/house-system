@@ -47,6 +47,20 @@ class WebsiteTests(unittest.TestCase):
         self.assertTrue(board['tied'])
         self.assertEqual([r['rank'] for r in board['rows']], [1, 1, 3, 4])
 
+    def test_tied_houses_share_podium_height(self):
+        path = app.config['DATA_DIR'] / 'standings.json'
+        totals = self.data['snapshots'][-1]['totals']
+        totals.update(rivers=28, castles=13, forests=13, bridges=4)
+        path.write_text(json.dumps(self.data))
+        html = self.client.get('/').get_data(as_text=True)
+        self.assertEqual(html.count('podium-column second'), 2)
+        self.assertIn('ranking-row fourth bridges', html)
+        totals.update(forests=4)
+        path.write_text(json.dumps(self.data))
+        fragment = self.client.get('/api/coins/today?summary=board').json['standings_html']
+        self.assertIn('podium four-steps', fragment)
+        self.assertEqual(fragment.count('podium-column third'), 2)
+
     def test_missing_totals_are_not_zero_or_ranked(self):
         self.data['snapshots'][-1]['totals']['forests'] = None
         board = build_standings(self.houses, self.data)
@@ -56,9 +70,17 @@ class WebsiteTests(unittest.TestCase):
         self.assertIsNone(forest['total'])
         self.assertIsNone(forest['gain'])
 
-    def test_first_snapshot_has_no_fake_changes(self):
+    def test_incomplete_previous_count_keeps_known_comparisons(self):
+        self.data['snapshots'][-2]['totals']['forests'] = None
+        board = build_standings(self.houses, self.data)
+        self.assertTrue(board['complete'])
+        self.assertEqual({r['id']: r['gain'] for r in board['rows']},
+                         {'rivers': 23, 'castles': 16, 'forests': None, 'bridges': 0})
+        self.assertTrue(all(row['movement'] is None for row in board['rows']))
+
+    def test_first_snapshot_compares_to_zero_without_rank_movement(self):
         self.data['snapshots'] = self.data['snapshots'][-1:]
-        self.assertTrue(all(r['gain'] is None and r['movement'] is None for r in build_standings(self.houses, self.data)['rows']))
+        self.assertTrue(all(r['gain'] == r['total'] and r['movement'] is None for r in build_standings(self.houses, self.data)['rows']))
         self.data['snapshots'] = []
         self.assertFalse(build_standings(self.houses, self.data)['complete'])
 
